@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>5S Warehouse — เกมลีนคลังสินค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#EAF4F4;
+    --bg2:#DCEEEC;
+    --steel:#2F6E6A;
+    --steel-dark:#1E4B48;
+    --box:#F2A65A;
+    --box-dark:#B9773A;
+    --ink:#243B3A;
+    --danger:#D1453A;
+    --danger-dark:#93231c;
+    --ok:#3E9C6E;
+    --ok-dark:#276B48;
+    --card-shadow: 0 6px 0 rgba(36,59,58,0.16);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: radial-gradient(ellipse at top left, var(--bg2) 0%, var(--bg1) 60%);
+    font-family:'Nunito', sans-serif;
+    color:var(--ink);
+    overscroll-behavior:none;
+    user-select:none; -webkit-user-select:none;
+    touch-action: manipulation;
+  }
+  h1,h2,h3,.display{ font-family:'Fredoka', sans-serif; }
+  #app{
+    max-width:480px; margin:0 auto; min-height:100vh;
+    padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    display:flex; flex-direction:column; position:relative; overflow:hidden;
+  }
+  .screen{ display:none; flex-direction:column; flex:1; padding-top:18px; animation: fadeIn .35s ease; }
+  .screen.active{ display:flex; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+  @media (prefers-reduced-motion: reduce){ .screen{ animation:none; } }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--steel); color:#fff; border-radius:18px;
+    padding:10px 16px; box-shadow:var(--card-shadow); margin-bottom:14px;
+  }
+  .topbar .stat{ text-align:center; }
+  .topbar .stat .v{ font-family:'Fredoka'; font-weight:700; font-size:1.15rem; line-height:1; }
+  .topbar .stat .l{ font-size:0.65rem; opacity:.85; }
+
+  .card{ background:#fff; border-radius:20px; padding:18px; box-shadow:var(--card-shadow); margin-bottom:14px; }
+
+  .btn{
+    font-family:'Fredoka'; font-weight:600; font-size:1.02rem;
+    border:none; border-radius:16px; padding:16px 18px;
+    background:var(--steel); color:#fff; box-shadow:0 5px 0 var(--steel-dark);
+    width:100%; cursor:pointer;
+  }
+  .btn:active{ transform:translateY(3px); box-shadow:0 2px 0 var(--steel-dark); }
+  .btn.secondary{ background:#fff; color:var(--steel-dark); box-shadow:0 5px 0 var(--bg2); border:2px solid var(--steel); }
+  .btn.secondary:active{ box-shadow:0 2px 0 var(--bg2); }
+  .btn:disabled{ opacity:.4; }
+
+  .hero-emoji{ font-size:4.2rem; text-align:center; margin:6px 0 2px; }
+  h1.title{ text-align:center; font-size:1.55rem; margin:0 0 4px; color:var(--steel-dark); }
+  p.subtitle{ text-align:center; margin:0 0 18px; color:#5a6f6c; font-size:0.95rem; }
+  .howto{ font-size:0.9rem; line-height:1.55; }
+  .howto b{ color:var(--steel-dark); }
+
+  /* order card */
+  .order-row{ display:flex; gap:10px; justify-content:center; margin:10px 0 4px; flex-wrap:wrap; }
+  .order-chip{
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    background:var(--bg2); border-radius:14px; padding:10px 14px; min-width:64px;
+    border:2px solid transparent;
+  }
+  .order-chip .em{ font-size:1.8rem; }
+  .order-chip .lbl{ font-size:0.72rem; font-family:'Fredoka'; }
+  .order-chip.found{ border-color:var(--ok); background:#E4F5EC; opacity:.6; }
+
+  .timebar-track{ height:10px; border-radius:6px; background:var(--bg2); overflow:hidden; margin:12px 0 4px; }
+  .timebar-fill{ height:100%; background:var(--box); border-radius:6px; }
+
+  /* warehouse grid */
+  .wh-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+  .wh-cell{
+    aspect-ratio:1/1; border-radius:14px; background:var(--steel);
+    display:flex; align-items:center; justify-content:center; font-size:1.6rem;
+    box-shadow:0 4px 0 var(--steel-dark); position:relative; overflow:hidden;
+  }
+  .wh-cell::before{
+    content:'📦'; font-size:1.5rem; opacity:.9;
+  }
+  .wh-cell.revealed::before{ content:none; }
+  .wh-cell.correct{ background:var(--ok); box-shadow:0 4px 0 var(--ok-dark); }
+  .wh-cell.wrong{ background:var(--danger); box-shadow:0 4px 0 var(--danger-dark); animation:shake .3s; }
+  .wh-cell.blocked{ background:#9AA6A5; box-shadow:0 4px 0 #6d7675; }
+  .wh-cell.blocked::before{ content:'🚧'; font-size:1.3rem; }
+  .wh-cell.hint{ box-shadow:0 0 0 3px var(--box), 0 4px 0 var(--steel-dark); }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-4px);} 75%{transform:translateX(4px);} }
+
+  .obstacle-banner{
+    background:#FDECEA; border:2px solid var(--danger); color:var(--danger-dark);
+    border-radius:14px; padding:10px 14px; font-size:0.85rem; margin-bottom:12px;
+    display:flex; align-items:center; gap:8px;
+  }
+
+  /* shop */
+  .upgrade-card{
+    display:flex; gap:12px; align-items:center; background:var(--bg2);
+    border-radius:16px; padding:14px; margin-bottom:12px;
+  }
+  .upgrade-card .em{ font-size:2rem; }
+  .upgrade-card .info{ flex:1; }
+  .upgrade-card .info b{ font-family:'Fredoka'; display:block; font-size:1rem; }
+  .upgrade-card .info span{ font-size:0.8rem; color:#5a6f6c; }
+  .upgrade-card.owned{ opacity:.55; }
+  .buy-btn{
+    font-family:'Fredoka'; font-weight:600; border:none; border-radius:12px;
+    padding:10px 14px; background:var(--box); color:#fff; box-shadow:0 4px 0 var(--box-dark);
+    white-space:nowrap;
+  }
+  .buy-btn:disabled{ background:#C9D3D2; box-shadow:0 4px 0 #a9b3b2; color:#7d8a88; }
+
+  /* result */
+  .result-emoji{ font-size:3.4rem; text-align:center; }
+  .result-msg{ text-align:center; font-size:1.05rem; margin:6px 0 4px; }
+  .result-delta{ text-align:center; font-family:'Fredoka'; font-size:1.6rem; margin-bottom:10px; }
+  .result-delta.pos{ color:var(--ok); }
+  .result-delta.neg{ color:var(--danger); }
+
+  .tier-card{ text-align:center; padding:22px 16px; }
+  .tier-name{ font-family:'Fredoka'; font-size:2rem; margin:6px 0; }
+  .tier-Bronze{ color:#A0622C; }
+  .tier-Silver{ color:#8A8F98; }
+  .tier-Gold{ color:#C99A2E; }
+  .tier-Platinum{ color:#6C63C9; }
+  .muda-row{ display:flex; justify-content:space-between; font-size:0.9rem; padding:6px 0; border-bottom:1px dashed var(--bg2); }
+  .muda-row:last-child{ border-bottom:none; }
+  .footer-space{ height:6px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- START -->
+  <section class="screen active" id="screen-start">
+    <div class="hero-emoji">📦🔍</div>
+    <h1 class="title">5S Warehouse</h1>
+    <p class="subtitle">เกมลีน: จัดคลังสินค้าให้เป็นระเบียบ ลดเวลาค้นหาของ</p>
+    <div class="card howto">
+      <p><b>วิธีเล่น</b> — 6 รอบการทำงาน แต่ละรอบต้อง:</p>
+      <p>📋 รับใบสั่งของ 3 รายการ<br>
+      🔎 แตะกล่องในคลังเพื่อค้นหาของให้ครบก่อนเวลาหมด<br>
+      💰 นำเงินที่ได้ไปซื้อ "การปรับปรุงคลัง" ตามหลัก 5ส เพื่อให้รอบถัดไปหาของได้เร็วขึ้น</p>
+      <p>ยิ่งคลังเป็นระเบียบ ยิ่งหาของเจอไว กำไรยิ่งเยอะ!</p>
+    </div>
+    <div style="flex:1"></div>
+    <button class="btn" onclick="Game.start()">เริ่มทำงานในคลัง 🚀</button>
+    <div class="footer-space"></div>
+  </section>
+
+  <!-- ROUND INTRO -->
+  <section class="screen" id="screen-intro">
+    <div class="topbar" id="topbar-intro"></div>
+    <div class="card">
+      <h3 style="margin-top:0;">ใบสั่งของรอบนี้</h3>
+      <div class="order-row" id="order-preview"></div>
+      <p style="font-size:0.85rem; color:#5a6f6c; text-align:center; margin-top:10px;">หาของทั้ง 3 อย่างให้ครบก่อนเวลาหมด</p>
+    </div>
+    <div id="obstacle-notice"></div>
+    <div style="flex:1"></div>
+    <button class="btn" onclick="Game.beginSearch()">เข้าคลังสินค้า 🏭</button>
+  </section>
+
+  <!-- SEARCH STAGE -->
+  <section class="screen" id="screen-search">
+    <div class="topbar" id="topbar-search"></div>
+    <div class="card">
+      <div class="order-row" id="order-live"></div>
+      <div class="timebar-track"><div class="timebar-fill" id="search-timebar" style="width:100%"></div></div>
+      <div class="wh-grid" id="wh-grid"></div>
+    </div>
+  </section>
+
+  <!-- ROUND RESULT -->
+  <section class="screen" id="screen-result">
+    <div class="topbar" id="topbar-result"></div>
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+      <div class="result-emoji" id="result-emoji">🎉</div>
+      <div class="result-msg" id="result-msg"></div>
+      <div class="result-delta" id="result-delta"></div>
+    </div>
+    <button class="btn" id="btn-to-shop" onclick="Game.toShop()">ปรับปรุงคลังสินค้า ➡️</button>
+  </section>
+
+  <!-- 5S SHOP -->
+  <section class="screen" id="screen-shop">
+    <div class="topbar" id="topbar-shop"></div>
+    <div class="card">
+      <h3 style="margin-top:0;">ปรับปรุงคลังตามหลัก 5ส</h3>
+      <p style="font-size:0.85rem; color:#5a6f6c; margin-top:-6px;">ใช้เงินที่สะสมมาซื้อการปรับปรุง (ซื้อได้ครั้งเดียวต่อรายการ)</p>
+      <div id="upgrade-list"></div>
+    </div>
+    <div style="flex:1"></div>
+    <button class="btn" id="btn-next-round" onclick="Game.nextRound()">ไปรอบถัดไป ➡️</button>
+    <div class="footer-space"></div>
+  </section>
+
+  <!-- FINAL -->
+  <section class="screen" id="screen-final">
+    <div class="card tier-card">
+      <div style="font-size:2.6rem;">🏆</div>
+      <p style="margin:0; color:#5a6f6c;">กำไรสุทธิของคลังคุณ</p>
+      <div class="tier-name" id="final-money">0 บาท</div>
+      <div class="tier-name" id="final-tier">-</div>
+      <p style="font-size:0.9rem; color:#5a6f6c;" id="final-advice"></p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">สรุปผลการทำงาน</h3>
+      <div class="muda-row"><span>❌ หยิบของผิดชิ้น</span><span id="muda-wrong">0</span></div>
+      <div class="muda-row"><span>⏰ ออเดอร์ที่หาไม่ครบทันเวลา</span><span id="muda-late">0</span></div>
+      <div class="muda-row"><span>🛠️ เงินที่ใช้ปรับปรุงคลัง (5ส)</span><span id="muda-upgrade">0 บาท</span></div>
+    </div>
+    <div style="flex:1"></div>
+    <button class="btn" onclick="Game.restart()">เล่นอีกครั้ง 🔁</button>
+    <div class="footer-space"></div>
+  </section>
+
+</div>
+
+<script>
+const CATEGORIES = [
+  {key:'tool',   em:'🔧', name:'เครื่องมือ'},
+  {key:'elec',   em:'🔌', name:'อุปกรณ์ไฟฟ้า'},
+  {key:'food',   em:'🥫', name:'อาหารกระป๋อง'},
+  {key:'clean',  em:'🧴', name:'น้ำยาทำความสะอาด'},
+  {key:'paper',  em:'✏️', name:'เครื่องเขียน'},
+  {key:'cloth',  em:'👕', name:'เสื้อผ้า'}
+];
+const GRID_SIZE = 16;
+const TOTAL_ROUNDS = 6;
+const UPGRADES = [
+  {key:'label', em:'🏷️', name:'ติดป้ายชั้นวาง', cost:25,
+   desc:'มองเห็นกรอบไฮไลต์กล่องที่ตรงกับของในออเดอร์ ก่อนแตะ'},
+  {key:'sort', em:'🗂️', name:'จัดหมวดหมู่วัตถุดิบ', cost:30,
+   desc:'ของประเภทเดียวกันอยู่ใกล้กันเสมอ หาง่ายขึ้นมาก'},
+  {key:'clean', em:'🧹', name:'ทำความสะอาด/มาตรฐาน', cost:20,
+   desc:'ป้องกันอุปสรรค "ของตกหล่นขวางทาง" ไม่ให้เกิดขึ้นอีก'}
+];
+
+let S = {};
+
+function resetState(){
+  S = {
+    round: 1,
+    money: 15,
+    owned: { label:false, sort:false, clean:false },
+    muda: { wrong:0, late:0, upgradeBaht:0 },
+    order: [],
+    foundKeys: new Set(),
+    gridItems: [],
+    blockedIdx: new Set(),
+    obstacleThisRound: null,
+    _timerInterval:null,
+    _timeLeftMs:0,
+    _timeTotalMs:0,
+    _roundEnded:false
+  };
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function renderTopbar(elId, label){
+  document.getElementById(elId).innerHTML = `
+    <div class="stat"><div class="v">${S.round}/${TOTAL_ROUNDS}</div><div class="l">รอบ</div></div>
+    <div class="stat"><div class="v" style="font-size:1rem;">${label||''}</div><div class="l">${label?'สถานี':''}</div></div>
+    <div class="stat"><div class="v">${S.money}฿</div><div class="l">เงินสะสม</div></div>
+  `;
+}
+
+function pickOrder(){
+  const shuffledCats = [...CATEGORIES].sort(()=>Math.random()-0.5);
+  return shuffledCats.slice(0,3);
+}
+
+function buildGrid(order){
+  // Build array of category objects length GRID_SIZE
+  const needKeys = order.map(o=>o.key);
+  let pool = [];
+  // ensure each needed item appears exactly once
+  needKeys.forEach(k=>{
+    pool.push(CATEGORIES.find(c=>c.key===k));
+  });
+  // fill rest with random decoys (can repeat)
+  while(pool.length < GRID_SIZE){
+    const rc = CATEGORIES[Math.floor(Math.random()*CATEGORIES.length)];
+    pool.push(rc);
+  }
+  pool = pool.sort(()=>Math.random()-0.5);
+
+  if(S.owned.sort){
+    // cluster same categories together: sort by key, keep some randomness within groups
+    pool = pool.sort((a,b)=> a.key.localeCompare(b.key));
+  }
+  return pool;
+}
+
+const Game = {
+  start(){ resetState(); Game.startRound(); },
+  restart(){ resetState(); showScreen('screen-start'); },
+
+  startRound(){
+    S.order = pickOrder();
+    S.foundKeys = new Set();
+    renderTopbar('topbar-intro');
+    const preview = S.order.map(o=>`
+      <div class="order-chip" data-key="${o.key}">
+        <span class="em">${o.em}</span><span class="lbl">${o.name}</span>
+      </div>`).join('');
+    document.getElementById('order-preview').innerHTML = preview;
+
+    // obstacle roll
+    S.obstacleThisRound = null;
+    if(!S.owned.clean && Math.random() < 0.45){
+      S.obstacleThisRound = 'blocked';
+    }
+    const notice = document.getElementById('obstacle-notice');
+    if(S.obstacleThisRound === 'blocked'){
+      notice.innerHTML = `<div class="obstacle-banner">🚧 <span>อุปสรรค: มีของตกหล่นขวางทางบางช่อง ทำให้เปิดกล่องนั้นไม่ได้ในรอบนี้</span></div>`;
+    } else {
+      notice.innerHTML = '';
+    }
+
+    showScreen('screen-intro');
+  },
+
+  beginSearch(){
+    renderTopbar('topbar-search','ค้นหาสินค้า');
+    S.gridItems = buildGrid(S.order);
+    S.blockedIdx = new Set();
+    if(S.obstacleThisRound === 'blocked'){
+      while(S.blockedIdx.size < 2){
+        S.blockedIdx.add(Math.floor(Math.random()*GRID_SIZE));
+      }
+    }
+
+    // render order-live chips
+    const liveChips = S.order.map(o=>`
+      <div class="order-chip" data-key="${o.key}" id="chip-${o.key}">
+        <span class="em">${o.em}</span><span class="lbl">${o.name}</span>
+      </div>`).join('');
+    document.getElementById('order-live').innerHTML = liveChips;
+
+    // render grid
+    const grid = document.getElementById('wh-grid');
+    grid.innerHTML = '';
+    S.gridItems.forEach((cat, idx)=>{
+      const cell = document.createElement('div');
+      cell.className = 'wh-cell';
+      cell.dataset.idx = idx;
+      if(S.blockedIdx.has(idx)){
+        cell.classList.add('blocked');
+      } else if(S.owned.label && S.order.some(o=>o.key===cat.key) ){
+        cell.classList.add('hint');
+      }
+      cell.onclick = ()=>Game.tapCell(idx, cell, cat);
+      grid.appendChild(cell);
+    });
+
+    // timer
+    S._roundEnded = false;
+    const timeLimit = Math.max(7000, 13000 - (S.round-1)*900);
+    S._timeTotalMs = timeLimit;
+    S._timeLeftMs = timeLimit;
+    const bar = document.getElementById('search-timebar');
+    bar.style.transition='none'; bar.style.width='100%';
+    requestAnimationFrame(()=>{
+      bar.style.transition = `width ${timeLimit}ms linear`;
+      bar.style.width='0%';
+    });
+    clearTimeout(S._timerInterval);
+    S._timerInterval = setTimeout(()=>{
+      if(!S._roundEnded) Game.endSearch(false);
+    }, timeLimit);
+
+    showScreen('screen-search');
+  },
+
+  tapCell(idx, cell, cat){
+    if(S._roundEnded) return;
+    if(cell.classList.contains('revealed') || cell.classList.contains('blocked')) return;
+    cell.classList.add('revealed');
+    cell.textContent = cat.em;
+
+    const needed = S.order.some(o=>o.key===cat.key) && !S.foundKeys.has(cat.key);
+    if(needed){
+      cell.classList.add('correct');
+      S.foundKeys.add(cat.key);
+      const chip = document.getElementById('chip-'+cat.key);
+      if(chip) chip.classList.add('found');
+      if(S.foundKeys.size === S.order.length){
+        Game.endSearch(true);
+      }
+    } else {
+      cell.classList.add('wrong');
+      S.muda.wrong++;
+    }
+  },
+
+  endSearch(success){
+    if(S._roundEnded) return;
+    S._roundEnded = true;
+    clearTimeout(S._timerInterval);
+    document.querySelectorAll('.wh-cell').forEach(c=>c.onclick=null);
+
+    const foundCount = S.foundKeys.size;
+    const needCount = S.order.length;
+    let delta = 0, msg='', emoji='🎉';
+
+    if(success){
+      const base = 10 * needCount;
+      const wrongPenalty = 0; // already counted separately in muda, but small money hit
+      delta = base;
+      msg = `หาสินค้าครบทั้ง ${needCount} รายการทันเวลา! ได้รับค่าตอบแทน ${base} บาท`;
+      emoji = '✅';
+    } else {
+      S.muda.late++;
+      const partial = foundCount * 4;
+      delta = partial - 6;
+      msg = `หาไม่ครบทันเวลา (พบ ${foundCount}/${needCount} ชิ้น) ลูกค้าต้องรอ เสียค่าปรับ`;
+      emoji = '⏰';
+    }
+    S.money += delta;
+    Game.showResult(emoji, msg, delta);
+  },
+
+  showResult(emoji, msg, delta){
+    renderTopbar('topbar-result');
+    document.getElementById('result-emoji').textContent = emoji;
+    document.getElementById('result-msg').textContent = msg;
+    const d = document.getElementById('result-delta');
+    d.textContent = (delta>=0?'+':'') + delta + ' บาท';
+    d.className = 'result-delta ' + (delta>=0?'pos':'neg');
+    showScreen('screen-result');
+  },
+
+  toShop(){
+    renderTopbar('topbar-shop','ปรับปรุงคลัง (5ส)');
+    const list = document.getElementById('upgrade-list');
+    list.innerHTML = '';
+    UPGRADES.forEach(u=>{
+      const owned = S.owned[u.key];
+      const canAfford = S.money >= u.cost;
+      const div = document.createElement('div');
+      div.className = 'upgrade-card' + (owned ? ' owned' : '');
+      div.innerHTML = `
+        <div class="em">${u.em}</div>
+        <div class="info"><b>${u.name}</b><span>${u.desc}</span></div>
+        <button class="buy-btn" ${owned || !canAfford ? 'disabled' : ''} onclick="Game.buyUpgrade('${u.key}')">
+          ${owned ? 'ซื้อแล้ว ✅' : u.cost + '฿'}
+        </button>`;
+      list.appendChild(div);
+    });
+    document.getElementById('btn-next-round').textContent = S.round >= TOTAL_ROUNDS ? 'ดูผลสรุปคลัง 📊' : 'ไปรอบถัดไป ➡️';
+    showScreen('screen-shop');
+  },
+
+  buyUpgrade(key){
+    const u = UPGRADES.find(x=>x.key===key);
+    if(!u || S.owned[key] || S.money < u.cost) return;
+    S.money -= u.cost;
+    S.muda.upgradeBaht += u.cost;
+    S.owned[key] = true;
+    Game.toShop();
+  },
+
+  nextRound(){
+    if(S.round >= TOTAL_ROUNDS){
+      Game.showFinal();
+    } else {
+      S.round++;
+      Game.startRound();
+    }
+  },
+
+  showFinal(){
+    document.getElementById('final-money').textContent = S.money + ' บาท';
+    let tier, advice;
+    if(S.money < 20){ tier='Bronze'; advice='คลังยังไม่เป็นระเบียบ ลองลงทุนปรับปรุงตามหลัก 5ส ให้มากขึ้น'; }
+    else if(S.money < 60){ tier='Silver'; advice='คลังเริ่มเป็นระบบแล้ว แต่ยังหาของช้าอยู่บ้าง พยายามต่อไป'; }
+    else if(S.money < 100){ tier='Gold'; advice='คลังของคุณเป็นระเบียบดีมาก ค้นหาสินค้าได้รวดเร็ว'; }
+    else { tier='Platinum'; advice='คลังสินค้ามาตรฐานเทียบเท่ามืออาชีพ! เป็นระเบียบและรวดเร็วที่สุด'; }
+    const tierEl = document.getElementById('final-tier');
+    tierEl.textContent = tier;
+    tierEl.className = 'tier-name tier-'+tier;
+    document.getElementById('final-advice').textContent = advice;
+
+    document.getElementById('muda-wrong').textContent = S.muda.wrong + ' ครั้ง';
+    document.getElementById('muda-late').textContent = S.muda.late + ' รอบ';
+    document.getElementById('muda-upgrade').textContent = S.muda.upgradeBaht + ' บาท';
+
+    showScreen('screen-final');
+  }
+};
+</script>
+</body>
+</html>
